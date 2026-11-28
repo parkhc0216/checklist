@@ -1,0 +1,18 @@
+{
+  "name": "영수증 체크리스트",
+  "short_name": "영수증 체크리스트",
+  "description": "항목을 적으면 USB로 연결한 영수증 프린터에서 바로 뽑아 줘요.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#e6e9ee",
+  "theme_color": "#e6e9ee",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

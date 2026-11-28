@@ -1,0 +1,1348 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>영수증 체크리스트</title>
+<meta name="receipt-checklist-app" content="1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e6e9ee">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #e6e9ee;
+    --panel: #f6f7f9;
+    --ink: #14171c;
+    --muted: #5b6472;
+    --line: #cfd4dc;
+    --accent: #2646d6;
+    --accent-ink: #ffffff;
+    --field: #ffffff;
+    --ok: #1f9d55;
+    --warn: #c98a00;
+    --err: #c0392b;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1216;
+      --panel: #191d23;
+      --ink: #eceff4;
+      --muted: #98a2b3;
+      --line: #2c323b;
+      --accent: #7c96ff;
+      --accent-ink: #0b1030;
+      --field: #12151a;
+      --ok: #4cc38a;
+      --warn: #e0b040;
+      --err: #ff7b72;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+    /* 전체 화면일 때 카메라 구멍·화면 모서리에 안 가리게 */
+    padding:
+      max(20px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      var(--barh, calc(112px + env(safe-area-inset-bottom)))
+      max(16px, env(safe-area-inset-left));
+  }
+  .app {
+    max-width: 980px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 760px) { .app { grid-template-columns: minmax(0, 1fr); } }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  h1 { font-size: 18px; margin: 0; letter-spacing: -0.01em; }
+  .sub { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  .sync { margin: 8px 0 0; font-size: 12px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .sync::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+  .sync[data-state="on"] { color: var(--ok); }
+  .sync[data-state="busy"] { color: var(--warn); }
+  .sync[data-state="err"] { color: var(--err); }
+  .f { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+  input[type=text], textarea, select {
+    font: inherit; font-weight: 400; color: var(--ink);
+    background: var(--field); border: 1px solid var(--line); border-radius: 6px;
+    padding: 8px 10px; width: 100%;
+  }
+  textarea {
+    font-family: "D2Coding", "Noto Sans Mono CJK KR", "Malgun Gothic", ui-monospace, monospace;
+    font-size: 14px; line-height: 1.55; min-height: 220px; resize: vertical;
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hint { font-weight: 400; color: var(--muted); font-size: 12px; line-height: 1.6; }
+  .hint code { font-family: ui-monospace, monospace; background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 140px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--field); }
+  .seg button {
+    flex: 1; font: inherit; font-size: 13px; padding: 7px 8px; border: 0; background: transparent; color: var(--ink); cursor: pointer;
+  }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
+  .checks label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=checkbox] { accent-color: var(--accent); }
+  .val { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.btn {
+    font: inherit; font-size: 14px; padding: 9px 14px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--field); color: var(--ink);
+  }
+  button.btn:disabled { opacity: .55; cursor: default; }
+  button.primary {
+    background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
+    font-weight: 700; font-size: 16px; padding: 12px 16px; flex: 1 1 100%;
+  }
+  button.small { font-size: 13px; padding: 6px 10px; }
+  .saved { display: flex; gap: 8px; }
+  .saved select { flex: 1; min-width: 0; }
+  hr.sep { border: 0; border-top: 1px solid var(--line); margin: 0; }
+
+  /* ---------- 프린터 ---------- */
+  .printer { display: flex; flex-direction: column; gap: 10px; }
+  .pstat { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; min-width: 0; }
+  .pstat span:last-child { overflow-wrap: anywhere; }
+  .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .pstat[data-state="on"] .dot { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+  .pstat[data-state="busy"] .dot { background: var(--warn); }
+  .msg { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
+
+  /* 화면 아래 고정 인쇄 바 */
+  .printbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    background: var(--panel); border-top: 1px solid var(--line);
+    box-shadow: 0 -6px 18px rgba(0,0,0,.08);
+    padding: 10px max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .printbar-in { max-width: 980px; margin: 0 auto; display: flex; align-items: center; gap: 14px; }
+  .pinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .printbar button.primary { flex: none; min-width: 220px; min-height: 58px; font-size: 19px; }
+  @media (max-width: 520px) { .printbar button.primary { min-width: 128px; font-size: 17px; } }
+
+  /* 빠른 인쇄: 저장한 목록 버튼 줄 */
+  .quick { max-width: 980px; margin: 0 auto 10px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .quick-label { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .quick-list { display: flex; gap: 8px; overflow-x: auto; min-width: 0; padding: 2px 2px 4px; scrollbar-width: thin; }
+  .qbtn {
+    flex: none; font: inherit; font-size: 16px; font-weight: 700; min-height: 48px; padding: 0 18px;
+    border-radius: 8px; border: 2px solid var(--accent); background: var(--field); color: var(--accent);
+    cursor: pointer; white-space: nowrap;
+  }
+  .qbtn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  body.printing .qbtn { opacity: .55; pointer-events: none; }
+
+  /* 이전 버전 목록 */
+  .hist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .hist li { display: flex; gap: 10px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 8px; }
+  .hist .when { font-weight: 700; font-size: 13px; }
+  .hist .what { color: var(--muted); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
+  .hist button { flex: none; }
+  .msg:empty { display: none; }
+  .msg.err { color: var(--err); font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 6px; background: var(--field); padding: 8px 12px; font-size: 13px; line-height: 1.6; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details[open] summary { margin-bottom: 10px; }
+  details ul, details ol { margin: 0; padding-left: 18px; }
+  details li + li { margin-top: 6px; }
+  details ol { margin-top: 4px; }
+  details .f { margin-bottom: 10px; }
+  details code { font-family: ui-monospace, monospace; }
+
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; overflow-x: auto; padding-bottom: 16px; }
+  .stage-label { font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
+
+  /* ---------- 영수증 (미리보기 / 브라우저 인쇄용) ---------- */
+  #receipt {
+    --pad: 5mm;
+    width: 58mm;
+    padding: 5mm var(--pad) 8mm;
+    background: #fff;
+    color: #000;
+    font-family: "D2Coding", "Noto Sans Mono CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", monospace;
+    font-size: 11pt;
+    line-height: 1.35;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  #receipt .title { font-weight: 800; font-size: 1.35em; text-align: center; line-height: 1.2; }
+  #receipt .meta { text-align: center; font-size: 0.8em; margin-top: 1mm; }
+  #receipt .dash { border-top: 1.5px dashed #000; margin: 2.5mm 0; }
+  #receipt .solid { border-top: 2px solid #000; margin: 2.5mm 0; }
+  #receipt .head { font-weight: 800; margin: 3mm 0 1.5mm; padding-bottom: 0.5mm; border-bottom: 2px solid #000; }
+  /* 체크박스·간격은 글씨가 커져도 일정 크기 이상 안 커지게 (인쇄 이미지와 같은 규칙) */
+  #receipt { --box: min(1.05em, 7mm); --gap: min(0.55em, 2.5mm); }
+  #receipt .item { display: flex; gap: var(--gap); align-items: flex-start; padding: 0.9mm 0; break-inside: avoid; }
+  #receipt .num { min-width: var(--numw, 1.6em); text-align: right; font-variant-numeric: tabular-nums; }
+  #receipt .box {
+    flex: none; width: var(--box); height: var(--box); margin-top: calc((1.35em - var(--box)) / 2);
+    border: 2px solid #000; background: #fff;
+  }
+  #receipt.round .box { border-radius: 50%; }
+  #receipt.w-bold, #receipt.w-heavy { font-weight: 700; }
+  #receipt.w-heavy { -webkit-text-stroke: 0.035em #000; }
+  #receipt.w-bold .box { border-width: 2.6px; }
+  #receipt.w-heavy .box { border-width: 3.2px; }
+  #receipt.bracket .box { border-width: 0; width: auto; height: auto; margin-top: 0; }
+  #receipt.bracket .box::before { content: "[  ]"; white-space: pre; }
+  #receipt .txt { flex: 1; min-width: 0; }
+  #receipt .write { border-bottom: 1px solid #000; height: 1.5em; margin: 0 0 0.4mm calc(var(--box) + var(--gap)); }
+  #receipt.bracket .write { margin-left: 3.2em; }
+  #receipt .note { text-align: center; margin: 1.5mm 0; }
+  #receipt .gap { height: 2.5mm; }
+  #receipt .foot { text-align: center; font-size: 0.8em; margin-top: 2mm; }
+
+  @media screen {
+    #receipt { zoom: 1.6; box-shadow: 0 6px 22px rgba(0,0,0,.22); position: relative; margin-bottom: 14px; }
+    #receipt::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 6px;
+      background:
+        linear-gradient(135deg, #fff 33%, transparent 33%) 0 0 / 6px 6px,
+        linear-gradient(225deg, #fff 33%, transparent 33%) 0 0 / 6px 6px;
+    }
+  }
+  @media screen and (max-width: 760px) { #receipt { zoom: 1.35; } }
+
+  /* ---------- 인쇄 버튼 화면 ---------- */
+  @media screen { body.simple main.app { display: none; } }
+  body.simple .quick, body.simple #printBtn { display: none !important; }
+  .bscreen { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .simple-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .simple-head h1 { font-size: 22px; }
+  .simple-head .sync { margin-top: 4px; }
+  .bigList { display: flex; flex-direction: column; gap: 12px; }
+  .bigbtn {
+    display: flex; align-items: center; gap: 16px; width: 100%; min-height: 84px; padding: 0 24px;
+    font: inherit; font-size: 26px; font-weight: 800; text-align: left; letter-spacing: -0.01em;
+    color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 12px; cursor: pointer;
+    box-shadow: 0 2px 0 rgba(0,0,0,.15);
+  }
+  .bigbtn span { min-width: 0; overflow-wrap: anywhere; }
+  .bigbtn:active { transform: translateY(1px); filter: brightness(.92); }
+  .bigbtn[aria-pressed="true"] { filter: brightness(.8); }
+  body.printing .bigbtn { opacity: .6; pointer-events: none; }
+  @media (max-width: 520px) { .bigbtn { min-height: 72px; font-size: 21px; padding: 0 18px; } }
+  .bscreen .empty { margin: 8px 0 0; font-size: 15px; color: var(--muted); }
+  .head-actions { margin-top: 10px; }
+
+  /* '출력 중…' 안내 */
+  .toast {
+    position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 30;
+    background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0,0,0,.28); padding: 20px 32px; font-size: 20px; font-weight: 800;
+    max-width: calc(100vw - 32px); text-align: center;
+  }
+
+  @media print {
+    html, body { background: #fff !important; }
+    body { padding: 0; }
+    .panel, .stage-label, .printbar, .bscreen, .toast { display: none !important; }
+    .app { display: block !important; max-width: none; }
+    .stage { display: block; padding: 0; overflow: visible; }
+    #receipt { zoom: 1; box-shadow: none; margin: 0; }
+  }
+</style>
+<style id="pageStyle"></style>
+</head>
+<body>
+<main class="app">
+  <section class="panel" aria-label="설정">
+    <div>
+      <h1>영수증 체크리스트</h1>
+      <p class="sub">항목을 적으면 USB로 연결한 영수증 프린터에서 바로 뽑아 줘요.</p>
+      <p class="sync" id="syncStat" data-state="busy" role="status" aria-live="polite">자동 동기화 연결 중…</p>
+      <div class="btns head-actions">
+        <button type="button" class="btn small" id="toSimple">▶ 인쇄 버튼 화면으로</button>
+      </div>
+    </div>
+
+    <label class="f" for="title">제목
+      <input type="text" id="title" maxlength="40">
+    </label>
+
+    <label class="f" for="body">항목 (한 줄에 하나)
+      <textarea id="body" spellcheck="false"></textarea>
+      <span class="hint">
+        <code># 제목</code> 구역 제목 &nbsp;
+        <code>---</code> 구분선 &nbsp;
+        <code>* 문구</code> 체크박스 없는 안내 &nbsp;
+        빈 줄은 간격
+      </span>
+    </label>
+
+    <hr class="sep">
+
+    <div class="f">용지 너비
+      <div class="seg" role="group" aria-label="용지 너비" id="paperSeg">
+        <button type="button" data-paper="58" aria-pressed="true">58mm</button>
+        <button type="button" data-paper="80" aria-pressed="false">80mm</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <label class="f" for="boxStyle">체크 모양
+        <select id="boxStyle">
+          <option value="square">네모 ☐</option>
+          <option value="round">동그라미 ○</option>
+          <option value="bracket">대괄호 [  ]</option>
+        </select>
+      </label>
+      <label class="f" for="size">글자 크기 <span class="val" id="sizeVal"></span>
+        <input type="range" id="size" min="8" max="24" step="0.5">
+      </label>
+    </div>
+
+    <div class="f">글씨 굵기
+      <div class="seg" role="group" aria-label="글씨 굵기" id="weightSeg">
+        <button type="button" data-weight="normal" aria-pressed="true">보통</button>
+        <button type="button" data-weight="bold" aria-pressed="false">굵게</button>
+        <button type="button" data-weight="heavy" aria-pressed="false">아주 굵게</button>
+      </div>
+    </div>
+
+    <label class="f" for="feed">아래 여백 <span class="val" id="feedVal"></span>
+      <input type="range" id="feed" min="0" max="30" step="1">
+    </label>
+
+    <div class="checks">
+      <label><input type="checkbox" id="numbered"> 번호</label>
+      <label><input type="checkbox" id="showDate"> 날짜·시간</label>
+      <label><input type="checkbox" id="writeLine"> 메모 줄</label>
+      <label><input type="checkbox" id="showCount"> 항목 수</label>
+    </div>
+
+    <label class="f" for="footer">맨 아래 문구
+      <input type="text" id="footer" maxlength="40" placeholder="예: 오늘도 수고했어요">
+    </label>
+
+    <hr class="sep">
+
+    <!-- ===== 프린터 연결 ===== -->
+    <div class="printer" aria-label="프린터">
+      <div class="f">프린터</div>
+      <div class="btns">
+        <button type="button" class="btn" id="usbBtn">USB 프린터 연결</button>
+      </div>
+
+      <details id="help">
+        <summary>연결이 안 될 때</summary>
+        <ul>
+          <li><b>처음 한 번</b>은 'USB 프린터 연결'을 눌러 목록에서 프린터를 골라 주세요. 브라우저 보안 규칙이라 이 한 번은 생략할 수 없어요. 그 다음부터는 페이지를 열면 꽂혀 있는 프린터를 자동으로 알아봐요.</li>
+          <li><b>브라우저</b>: PC는 Chrome·Edge, 안드로이드는 Chrome. 아이폰·아이패드, 사파리, 파이어폭스는 USB 직접 인쇄를 지원하지 않아요.</li>
+          <li><b>안드로이드 태블릿·폰</b>: 프린터를 USB로 연결하고 Chrome에서 열면 바로 돼요. 처음에 'Chrome이 USB 기기에 액세스하도록 허용할까요?' 창이 뜨면 허용을 눌러 주세요.</li>
+          <li><b>맥</b>: Chrome·Edge에서 바로 돼요.</li>
+          <li><b>윈도우</b>: 윈도우가 프린터를 자기 'USB 인쇄 지원' 드라이버로 먼저 잡아 버려서 브라우저가 접근하지 못해요. 프린터마다 한 번만 바꿔 주면 돼요.
+            <ol>
+              <li><code>zadig.akeo.ie</code>에서 Zadig를 받아 실행 (설치 없이 바로 실행되는 파일)</li>
+              <li>메뉴 <b>Options → List All Devices</b> 체크</li>
+              <li>목록에서 영수증 프린터 선택 (이름에 Printer, POS, TM-, SRP- 등)</li>
+              <li>오른쪽 칸을 <b>WinUSB</b>로 두고 <b>Replace Driver</b></li>
+              <li>이 파일을 새로고침하고 'USB 프린터 연결'</li>
+            </ol>
+            이렇게 바꾸면 그 프린터는 다른 윈도우 프로그램(일반 인쇄)에서는 안 써져요. 되돌리려면 장치 관리자에서 그 장치를 '디바이스 제거'하고 다시 꽂으면 돼요.</li>
+          <li>목록에 프린터가 안 보이면 목록을 닫고, 그 다음에 나오는 '모든 USB 장치에서 찾기'를 눌러 주세요.</li>
+          <li><b>결제 영수증과 같은 프린터</b>를 써도 돼요. 이 페이지는 인쇄하는 몇 초 동안만 프린터를 쓰고 바로 놓아줘요. 결제 앱이 그 순간 프린터를 쓰고 있으면 잠깐 기다렸다가 다시 시도해요. 다만 결제 앱이 프린터를 계속 붙잡고 놓지 않는 기종이면 인쇄가 안 될 수 있어요.</li>
+          <li>일부 저가 프린터는 뽑았다 다시 꽂으면 'USB 프린터 연결'을 한 번 더 눌러야 할 수 있어요.</li>
+        </ul>
+      </details>
+    </div>
+
+    <hr class="sep">
+
+    <div class="f">저장한 목록
+      <div class="saved">
+        <select id="savedList" aria-label="저장한 목록"></select>
+        <button type="button" class="btn" id="loadBtn">불러오기</button>
+      </div>
+      <div class="btns">
+        <button type="button" class="btn" id="saveBtn">현재 목록 저장</button>
+        <button type="button" class="btn" id="delBtn">삭제</button>
+      </div>
+      <span class="hint" id="saveMsg" role="status"></span>
+      <details id="histBox">
+        <summary>이전 버전으로 되돌리기</summary>
+        <p class="hint" style="margin:0 0 10px">실수로 지우거나 잘못 고쳤을 때, 이 기기에 보관된 예전 상태로 되돌려요. 되돌리면 다른 기기에도 똑같이 반영돼요.</p>
+        <ol class="hist" id="histList"></ol>
+      </details>
+    </div>
+  </section>
+
+  <section class="stage" aria-label="미리보기">
+    <div class="stage-label" id="stageLabel">미리보기 · 58mm</div>
+    <div id="receipt"></div>
+  </section>
+</main>
+
+<!-- ===== 인쇄 버튼 화면: 저장한 목록을 큰 버튼으로, 누르면 바로 인쇄 ===== -->
+<section class="bscreen" id="simple" hidden aria-label="인쇄 버튼 화면">
+  <div class="simple-head">
+    <div>
+      <h1>영수증 체크리스트</h1>
+      <p class="sync" id="syncStat2" data-state="busy" role="status">자동 동기화 연결 중…</p>
+    </div>
+    <button type="button" class="btn" id="toEdit">✎ 목록 수정</button>
+  </div>
+  <div class="bigList" id="bigList" role="group" aria-label="눌러서 인쇄"></div>
+  <p class="empty" id="bigEmpty" hidden>저장한 목록이 없어요. '목록 수정'에서 목록을 적고 '현재 목록 저장'을 눌러 주세요.</p>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="assertive" hidden></div>
+
+<!-- ===== 항상 보이는 인쇄 바 (스크롤 없이 바로 인쇄) ===== -->
+<div class="printbar" id="printbar" role="region" aria-label="인쇄">
+  <div class="quick" id="quick" hidden>
+    <span class="quick-label">빠른 인쇄</span>
+    <div class="quick-list" id="quickList" role="group" aria-label="저장한 목록 바로 인쇄"></div>
+  </div>
+  <div class="printbar-in">
+    <div class="pinfo">
+      <div class="pstat" id="pStat" data-state="off" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span><span id="pName">프린터 연결 안 됨</span>
+      </div>
+      <p class="msg" id="pMsg" role="status" aria-live="polite"></p>
+    </div>
+    <button type="button" class="btn primary" id="printBtn">인쇄하기</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var STORE = "receipt-checklist-state", LIST = "receipt-checklist-lists", PSTORE = "receipt-checklist-printer";
+
+  var DEFAULT = {
+    title: "출근 전 체크",
+    body: "# 집 나서기 전\n가스 밸브 잠그기\n창문 닫기\n전등 끄기\n\n# 가방\n지갑 / 휴대폰 / 교통카드\n노트북 + 충전기\n텀블러\n---\n* 하나씩 체크하세요",
+    paper: 58, boxStyle: "square", size: 11, feed: 8, weight: "normal",
+    numbered: false, showDate: true, writeLine: false, showCount: true,
+    footer: "오늘도 수고했어요"
+  };
+  var s = Object.assign({}, DEFAULT);
+
+  function load(key, fallback) {
+    try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
+  }
+  function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+
+  var saved = load(STORE, null);
+  if (saved) s = Object.assign(s, saved);
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function stamp() {
+    var d = new Date();
+    var days = ["일","월","화","수","목","금","토"];
+    var p = function (n) { return String(n).padStart(2, "0"); };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+      " (" + days[d.getDay()] + ") " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+
+  /* 본문을 줄 단위 블록으로 해석 (미리보기와 실제 인쇄가 같은 규칙을 씀) */
+  function parse(body) {
+    var out = [], n = 0;
+    body.split("\n").forEach(function (raw) {
+      var line = raw.trim();
+      if (line === "") out.push({ t: "gap" });
+      else if (/^-{3,}$/.test(line)) out.push({ t: "dash" });
+      else if (line.charAt(0) === "#") out.push({ t: "head", text: line.replace(/^#+\s*/, "") });
+      else if (line.charAt(0) === "*") out.push({ t: "note", text: line.replace(/^\*\s*/, "") });
+      else out.push({ t: "item", n: ++n, text: line });
+    });
+    out.count = n;
+    return out;
+  }
+
+  function render() {
+    var r = $("receipt");
+    r.textContent = "";
+    r.className = (s.boxStyle === "round" ? "round" : s.boxStyle === "bracket" ? "bracket" : "") +
+      (s.weight === "bold" ? " w-bold" : s.weight === "heavy" ? " w-heavy" : "");
+    r.style.width = s.paper + "mm";
+    r.style.setProperty("--pad", (s.paper === 58 ? 5 : 4) + "mm");
+    r.style.fontSize = s.size + "pt";
+    r.style.paddingBottom = s.feed + "mm";
+
+    r.appendChild(el("div", "title", s.title || "체크리스트"));
+    if (s.showDate) r.appendChild(el("div", "meta", stamp()));
+    r.appendChild(el("div", "solid"));
+
+    var blocks = parse(s.body);
+    r.style.setProperty("--numw", (String(blocks.count).length * 0.6 + 0.4) + "em");
+    blocks.forEach(function (b) {
+      if (b.t === "gap") { r.appendChild(el("div", "gap")); return; }
+      if (b.t === "dash") { r.appendChild(el("div", "dash")); return; }
+      if (b.t === "head") { r.appendChild(el("div", "head", b.text)); return; }
+      if (b.t === "note") { r.appendChild(el("div", "note", b.text)); return; }
+      var row = el("div", "item");
+      if (s.numbered) row.appendChild(el("span", "num", b.n + "."));
+      row.appendChild(el("span", "box"));
+      row.appendChild(el("span", "txt", b.text));
+      r.appendChild(row);
+      if (s.writeLine) r.appendChild(el("div", "write"));
+    });
+
+    r.appendChild(el("div", "solid"));
+    if (s.showCount) r.appendChild(el("div", "foot", "총 " + blocks.count + "개 항목"));
+    if (s.footer) r.appendChild(el("div", "foot", s.footer));
+
+    $("stageLabel").textContent = "미리보기 · " + s.paper + "mm";
+    $("sizeVal").textContent = s.size + "pt";
+    $("feedVal").textContent = s.feed + "mm";
+    $("pageStyle").textContent = "@page{size:" + s.paper + "mm auto;margin:0}";
+    save(STORE, s);
+  }
+
+  function syncInputs() {
+    $("title").value = s.title;
+    $("body").value = s.body;
+    $("boxStyle").value = s.boxStyle;
+    $("size").value = s.size;
+    $("feed").value = s.feed;
+    $("numbered").checked = s.numbered;
+    $("showDate").checked = s.showDate;
+    $("writeLine").checked = s.writeLine;
+    $("showCount").checked = s.showCount;
+    $("footer").value = s.footer;
+    Array.prototype.forEach.call(document.querySelectorAll("#paperSeg button"), function (b) {
+      b.setAttribute("aria-pressed", String(Number(b.dataset.paper) === s.paper));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#weightSeg button"), function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.weight === (s.weight || "normal")));
+    });
+  }
+
+  function bind(id, key, type) {
+    $(id).addEventListener(type === "check" ? "change" : "input", function (e) {
+      var v = type === "check" ? e.target.checked : type === "num" ? Number(e.target.value) : e.target.value;
+      s[key] = v; render(); touch();
+    });
+  }
+  bind("title", "title"); bind("body", "body"); bind("boxStyle", "boxStyle");
+  bind("size", "size", "num"); bind("feed", "feed", "num"); bind("footer", "footer");
+  bind("numbered", "numbered", "check"); bind("showDate", "showDate", "check");
+  bind("writeLine", "writeLine", "check"); bind("showCount", "showCount", "check");
+
+  Array.prototype.forEach.call(document.querySelectorAll("#paperSeg button"), function (b) {
+    b.addEventListener("click", function () { s.paper = Number(b.dataset.paper); syncInputs(); render(); touch(); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#weightSeg button"), function (b) {
+    b.addEventListener("click", function () { s.weight = b.dataset.weight; syncInputs(); render(); touch(); });
+  });
+
+  /* ================================================================
+     영수증을 프린터 해상도(203dpi = 1mm당 8도트) 이미지로 그리기
+     → 한글·체크박스·선이 어느 프린터에서나 똑같이 나옴 (글꼴 내장 여부 무관)
+     ================================================================ */
+  var p = { last: (load(PSTORE, {}) || {}).last || null };
+  function saveP() { save(PSTORE, p); }
+
+  var FONT = '"D2Coding","Noto Sans Mono CJK KR","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",monospace';
+  var MM = 8, PT = 203 / 72;
+
+  function printWidth() {
+    return s.paper === 80 ? 576 : 384;   /* 203dpi 기준 인쇄 가능 폭 */
+  }
+
+  function wrapText(ctx, text, maxW) {
+    var lines = [], cur = "";
+    function fits(t) { return ctx.measureText(t).width <= maxW; }
+    function pushLong(word) {
+      var piece = "";
+      Array.from(word).forEach(function (ch) {
+        if (piece && !fits(piece + ch)) { lines.push(piece); piece = ch; } else piece += ch;
+      });
+      return piece;
+    }
+    text.split(/\s+/).forEach(function (w) {
+      if (!w) return;
+      var next = cur ? cur + " " + w : w;
+      if (fits(next)) { cur = next; return; }
+      if (cur) lines.push(cur);
+      cur = fits(w) ? w : pushLong(w);
+    });
+    if (cur || !lines.length) lines.push(cur);
+    return lines;
+  }
+
+  function layout(ctx, W, draw, when) {
+    var fs = Math.round(s.size * PT);
+    var LH = 1.35, side = 4, x0 = side, cw = W - side * 2;
+    var y = 2 * MM;
+
+    /* 글씨 굵기: 보통 400 / 굵게 700 / 아주 굵게 700 + 글자 테두리를 한 번 더 그려 두껍게 */
+    var BASE = s.weight === "bold" || s.weight === "heavy" ? 700 : 400, HEAVY = s.weight === "heavy", curPx = fs;
+    function font(px, wt) { curPx = px; ctx.font = (wt || BASE) + " " + Math.round(px) + "px " + FONT; }
+    function put(t, x, yy) {
+      ctx.fillText(t, x, yy);
+      if (HEAVY) { ctx.lineWidth = curPx * 0.035; ctx.lineJoin = "round"; ctx.strokeText(t, x, yy); }
+    }
+    function block(text, px, wt, lh) {
+      font(px, wt);
+      wrapText(ctx, text, cw).forEach(function (l) {
+        if (draw) { ctx.textAlign = "center"; put(l, x0 + cw / 2, y + px * lh / 2); }
+        y += px * lh;
+      });
+    }
+    function hline(w, dashed, from) {
+      if (draw) {
+        ctx.lineWidth = w; ctx.setLineDash(dashed ? [10, 6] : []);
+        ctx.beginPath(); ctx.moveTo(from == null ? x0 : from, y + w / 2); ctx.lineTo(x0 + cw, y + w / 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      y += w;
+    }
+
+    block(s.title || "체크리스트", fs * 1.35, 800, 1.2);
+    if (s.showDate) { y += MM; block(when, fs * 0.8, null, LH); }
+    y += 2.5 * MM; hline(4); y += 2.5 * MM;
+
+    var blocks = parse(s.body);
+    /* 큰 글씨에서도 글자 칸이 좁아지지 않게: 번호 칸은 실제 번호 폭만큼, 체크박스·간격은 일정 크기 이상 안 커지게 */
+    font(fs);
+    var numW = 0;
+    for (var k = 1; k <= blocks.count; k++) numW = Math.max(numW, ctx.measureText(k + ".").width);
+    var gap = Math.min(fs * 0.55, 2.5 * MM), box = Math.min(fs * 1.05, 7 * MM);
+    blocks.forEach(function (b) {
+      if (b.t === "gap") { y += 2.5 * MM; return; }
+      if (b.t === "dash") { y += 2.5 * MM; hline(3, true); y += 2.5 * MM; return; }
+      if (b.t === "note") { y += 1.5 * MM; block(b.text, fs, null, LH); y += 1.5 * MM; return; }
+      if (b.t === "head") {
+        y += 3 * MM; font(fs, 800);
+        wrapText(ctx, b.text, cw).forEach(function (l) {
+          if (draw) { ctx.textAlign = "left"; put(l, x0, y + fs * LH / 2); }
+          y += fs * LH;
+        });
+        y += 0.5 * MM; hline(3); y += 1.5 * MM; return;
+      }
+      /* 체크 항목 */
+      y += 0.9 * MM;
+      font(fs);
+      var x = x0;
+      if (s.numbered) {
+        if (draw) { ctx.textAlign = "right"; put(b.n + ".", x + numW, y + fs * LH / 2); }
+        x += numW + gap;
+      }
+      var bw = box, bt = y + (fs * LH - box) / 2;
+      if (s.boxStyle === "bracket") {
+        bw = ctx.measureText("[  ]").width;
+        if (draw) { ctx.textAlign = "left"; put("[  ]", x, y + fs * LH / 2); }
+      } else if (draw) {
+        ctx.lineWidth = HEAVY ? 5 : BASE === 700 ? 4 : 3;   /* 글씨가 굵으면 체크박스 테두리도 같이 굵게 */
+        if (s.boxStyle === "round") {
+          ctx.beginPath(); ctx.arc(x + box / 2, bt + box / 2, box / 2 - 1.5, 0, Math.PI * 2); ctx.stroke();
+        } else {
+          ctx.strokeRect(x + 1.5, bt + 1.5, box - 3, box - 3);
+        }
+      }
+      x += bw + gap;
+      var lines = wrapText(ctx, b.text, x0 + cw - x);
+      lines.forEach(function (l, i) {
+        if (draw) { ctx.textAlign = "left"; put(l, x, y + i * fs * LH + fs * LH / 2); }
+      });
+      y += Math.max(lines.length * fs * LH, bt - y + box) + 0.9 * MM;
+      if (s.writeLine) {
+        var indent = (s.boxStyle === "bracket" ? ctx.measureText("[  ]").width : box) + gap;
+        y += fs * 1.5 - 2; hline(2, false, x0 + indent); y += 0.4 * MM;
+      }
+    });
+
+    y += 2.5 * MM; hline(4); y += 2.5 * MM;
+    if (s.showCount) { y += 2 * MM; block("총 " + blocks.count + "개 항목", fs * 0.8, null, LH); }
+    if (s.footer) { y += 2 * MM; block(s.footer, fs * 0.8, null, LH); }
+    y += 2 * MM;
+    return Math.ceil(y);
+  }
+
+  function buildBitmap() {
+    var W = printWidth(), when = stamp();
+    var c = document.createElement("canvas");
+    c.width = W; c.height = 8;
+    /* willReadFrequently: 그림을 바로 읽어 올 수 있게 CPU 메모리에 그림 (태블릿에서 훨씬 빠름) */
+    var H = layout(c.getContext("2d", { willReadFrequently: true }), W, false, when);
+    c.height = H;
+    var ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#000"; ctx.strokeStyle = "#000"; ctx.textBaseline = "middle";
+    layout(ctx, W, true, when);
+    return c;
+  }
+
+  /* 흑백 1비트로 변환 (가로 8점 = 1바이트, 왼쪽이 최상위 비트) */
+  function toRaster(c) {
+    var W = c.width, H = c.height, bpr = Math.ceil(W / 8);
+    var th = 150;
+    /* 흑백으로만 그렸으니 픽셀 하나를 숫자 하나로 읽고 빨강 값만 비교 */
+    var px = new Uint32Array(c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W, H).data.buffer);
+    var out = new Uint8Array(bpr * H);
+    for (var y = 0; y < H; y++) {
+      var row = y * W, o = y * bpr;
+      for (var x = 0; x < W; x++) {
+        if ((px[row + x] & 0xff) < th) out[o + (x >> 3)] |= 0x80 >> (x & 7);
+      }
+    }
+    return { bpr: bpr, h: H, data: out };
+  }
+
+  /* ESC/POS 명령 만들기: 초기화 → 래스터 이미지(GS v 0) → 여백 → 커팅 */
+  function escpos(r) {
+    var parts = [[0x1B, 0x40]], BAND = 128;
+    for (var y = 0; y < r.h; y += BAND) {
+      var h = Math.min(BAND, r.h - y);
+      parts.push([0x1D, 0x76, 0x30, 0x00, r.bpr & 255, r.bpr >> 8, h & 255, h >> 8]);
+      parts.push(r.data.subarray(y * r.bpr, (y + h) * r.bpr));
+    }
+    var feed = Math.round(s.feed * MM);
+    while (feed > 0) { var n = Math.min(255, feed); parts.push([0x1B, 0x4A, n]); feed -= n; }
+    parts.push([0x1D, 0x56, 0x42, 0x00]);   /* 커팅 위치까지 밀고 부분 커팅 */
+    var len = parts.reduce(function (a, q) { return a + q.length; }, 0);
+    var buf = new Uint8Array(len), o = 0;
+    parts.forEach(function (q) { buf.set(q, o); o += q.length; });
+    return buf;
+  }
+
+  /* ================================================================
+     프린터 연결 (WebUSB)
+     ================================================================ */
+  var HAS_USB = "usb" in navigator;
+  var IS_WIN = /Windows/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.userAgent);
+  /* printer = { device, name } — 평소에는 프린터를 열어 두지 않고, 인쇄하는 순간에만 잠깐 씀 */
+  var printer = null, busy = false;
+
+  var USB_FILTERS = [
+    { classCode: 7 },        /* 표준 USB 프린터 */
+    { vendorId: 0x04b8 },    /* Epson */
+    { vendorId: 0x1504 },    /* Bixolon */
+    { vendorId: 0x0519 },    /* Star */
+    { vendorId: 0x1d90 },    /* Citizen */
+    { vendorId: 0x154f },    /* SNBC */
+    { vendorId: 0x0fe6 },    /* 중국산 POS 프린터 공용 칩 */
+    { vendorId: 0x0416 },    /* Winbond (Xprinter 등) */
+    { vendorId: 0x0483 },    /* STMicro (Xprinter 등) */
+    { vendorId: 0x28e9 }     /* GigaDevice */
+  ];
+
+  function say(text, isErr, action) {
+    var m = $("pMsg"); m.textContent = text || ""; m.classList.toggle("err", !!isErr);
+    if (action) {
+      var b = el("button", "btn small", action.label);
+      b.type = "button"; b.style.display = "block"; b.style.marginTop = "6px";
+      b.addEventListener("click", action.fn);
+      m.appendChild(b);
+    }
+  }
+  function setStatus(state, text) {
+    $("pStat").dataset.state = state;
+    $("pName").textContent = text;
+    $("usbBtn").textContent = printer ? "다른 프린터 선택" : "USB 프린터 연결";
+  }
+  function refreshStatus() {
+    if (printer) setStatus("on", "프린터 준비됨 · " + printer.name);
+    else setStatus("off", "프린터 연결 안 됨");
+  }
+
+  function hex(n) { return ("0000" + (n || 0).toString(16)).slice(-4).toUpperCase(); }
+  function usbName(d) {
+    return (d.productName || d.manufacturerName || "USB 프린터 " + hex(d.vendorId) + ":" + hex(d.productId)).trim();
+  }
+
+  function errText(e, kind) {
+    var m = String((e && e.message) || e || "");
+    if (/permissions policy|disallowed|not allowed in this document|feature policy/i.test(m))
+      return "이 화면 안에서는 USB 사용이 막혀 있어요. HTML 파일을 내려받아 Chrome이나 Edge로 직접 열어 주세요.";
+    if (m === "NO_OUT_ENDPOINT") return "이 장치에는 인쇄용 통로가 없어요. 영수증 프린터가 맞는지 확인해 주세요.";
+    if (/access denied|unable to claim|claim interface|unable to open|failed to open/i.test(m) || (e && e.name === "SecurityError")) {
+      if (IS_WIN) { $("help").open = true; return "윈도우가 이 프린터를 자체 드라이버로 먼저 잡고 있어서 브라우저가 쓸 수 없어요. 아래 '연결이 안 될 때 → 윈도우' 방법을 한 번만 해 주세요."; }
+      return "다른 앱(결제·포스 프로그램 등)이 지금 프린터를 쓰고 있어요. 잠시 후 다시 '인쇄하기'를 눌러 주세요.";
+    }
+    return "연결 실패: " + m;
+  }
+
+  /* 인쇄용 bulk OUT 통로 찾기 (프린터 클래스 우선) */
+  function findOut(device) {
+    var best = null;
+    device.configuration.interfaces.forEach(function (itf) {
+      itf.alternates.forEach(function (alt) {
+        alt.endpoints.forEach(function (ep) {
+          if (ep.direction !== "out" || ep.type !== "bulk") return;
+          var score = alt.interfaceClass === 7 ? 2 : alt.interfaceClass === 255 ? 1 : 0;
+          if (!best || score > best.score)
+            best = { iface: itf.interfaceNumber, alt: alt.alternateSetting, ep: ep.endpointNumber, many: itf.alternates.length > 1, score: score };
+        });
+      });
+    });
+    return best;
+  }
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function isBusyErr(e) {
+    var m = String((e && e.message) || e || "");
+    return /unable to claim|claim interface|busy|in use|unable to open|failed to open|access denied/i.test(m) ||
+      !!(e && (e.name === "NetworkError" || e.name === "InvalidStateError" || e.name === "SecurityError"));
+  }
+
+  /* 프린터를 잠깐 열어 job을 하고 바로 놓아줌.
+     retry가 켜져 있으면 결제 앱 등이 쓰는 중일 때 1.5초씩 최대 4번 기다렸다 다시 시도 */
+  async function useDevice(device, job, retry) {
+    var pick = null, tries = 0;
+    for (;;) {
+      try {
+        if (!device.opened) await device.open();
+        if (!device.configuration) await device.selectConfiguration(1);
+        pick = findOut(device);
+        if (!pick) throw new Error("NO_OUT_ENDPOINT");
+        await device.claimInterface(pick.iface);
+        break;
+      } catch (e) {
+        try { if (device.opened) await device.close(); } catch (_) {}
+        if (!retry || IS_WIN || ++tries > 4 || !isBusyErr(e)) throw e;
+        say("다른 앱이 프린터를 쓰는 중이라 잠깐 기다리고 있어요… (" + tries + "/4)");
+        await sleep(1500);
+      }
+    }
+    try {
+      if (pick.many) await device.selectAlternateInterface(pick.iface, pick.alt);
+      if (job) await job(device, pick.ep);
+    } finally {
+      try { await device.releaseInterface(pick.iface); } catch (_) {}
+      try { await device.close(); } catch (_) {}
+    }
+  }
+
+  function remember(device) {
+    printer = { device: device, name: usbName(device) };
+    p.last = { vendorId: device.vendorId, productId: device.productId };
+    saveP(); refreshStatus();
+  }
+
+  /* 목록에서 고른 프린터: 쓸 수 있는지만 잠깐 확인하고 바로 놓아줌 */
+  async function choose(device) {
+    remember(device);
+    setStatus("busy", "프린터 확인 중…");
+    try {
+      await useDevice(device, null, false);
+      say("프린터를 찾았어요. 인쇄할 때만 잠깐 쓰고 바로 놓아줘서 결제 영수증과 같이 써도 돼요.");
+      return true;
+    } catch (e) {
+      if (String(e && e.message) === "NO_OUT_ENDPOINT") printer = null;
+      say(errText(e), true);
+      return !!printer && !IS_WIN;
+    } finally { refreshStatus(); }
+  }
+
+  /* forPrint: 인쇄하기에서 부른 경우엔 따로 확인하지 않고 바로 인쇄로 넘어감 (프린터를 한 번만 엶) */
+  async function pickUsb(all, forPrint) {
+    if (!HAS_USB) { say("이 브라우저는 USB 직접 연결을 지원하지 않아요. Chrome이나 Edge로 열어 주세요.", true); return false; }
+    var device;
+    try {
+      device = await navigator.usb.requestDevice({ filters: all ? [] : USB_FILTERS });
+    } catch (e) {
+      if (e && e.name === "NotFoundError") {
+        if (!all) say("목록에 프린터가 없었나요?", false, { label: "모든 USB 장치에서 찾기", fn: function () { pickUsb(true); } });
+        return false;
+      }
+      say(errText(e), true); return false;
+    }
+    if (forPrint) { remember(device); return true; }
+    return choose(device);
+  }
+
+  function sameAsLast(d) { return p.last && p.last.vendorId === d.vendorId && p.last.productId === d.productId; }
+
+  /* 이전에 허락한 프린터가 꽂혀 있으면 자동 인식 (열어 두지는 않음) */
+  async function autoDetect() {
+    if (!HAS_USB || printer) return;
+    try {
+      var ds = await navigator.usb.getDevices();
+      if (ds.length) remember(ds.find(sameAsLast) || ds[0]);
+    } catch (_) {}
+  }
+
+  async function sendTo(device, ep, bytes) {
+    var CH = 16384;   /* 한 번에 크게 보내서 왕복 횟수를 줄임 (안드로이드 USB 한도 16KB) */
+    for (var i = 0; i < bytes.length; i += CH) {
+      var part = bytes.subarray(i, i + CH);
+      var r = await device.transferOut(ep, part);
+      if (r.status === "stall") {
+        await device.clearHalt("out", ep);
+        r = await device.transferOut(ep, part);
+      }
+      if (r.status !== "ok") throw new Error("SEND_FAIL");
+    }
+  }
+
+  /* data를 주면 그 목록을 인쇄하고, 지금 편집 중인 목록(s)은 건드리지 않음 */
+  function bytesFor(data) {
+    if (!data) return escpos(toRaster(buildBitmap()));
+    var keep = s;
+    s = Object.assign({}, DEFAULT, data);
+    try { return escpos(toRaster(buildBitmap())); } finally { s = keep; }
+  }
+
+  async function printNow(data, label) {
+    if (busy || !printer) return;
+    busy = true;
+    document.body.classList.add("printing");
+    var btn = $("printBtn");
+    btn.disabled = true; btn.textContent = "인쇄 중…";
+    try {
+      var bytes = bytesFor(data);
+      await useDevice(printer.device, function (d, ep) { return sendTo(d, ep, bytes); }, true);
+      say(label ? "'" + label + "' 인쇄를 보냈어요." : "인쇄를 보냈어요.");
+    } catch (e) {
+      var m = String((e && e.message) || e);
+      if (m === "NO_OUT_ENDPOINT") { printer = null; refreshStatus(); }
+      say(/SEND_FAIL|transfer|disconnected|not found/i.test(m)
+        ? "인쇄 도중 끊겼어요. 케이블과 프린터 전원을 확인하고 다시 눌러 주세요."
+        : errText(e), true);
+    } finally {
+      busy = false; btn.disabled = false; btn.textContent = "인쇄하기";
+      document.body.classList.remove("printing");
+    }
+  }
+
+  /* ---------- 버튼 ---------- */
+  async function doPrint() {
+    render();
+    if (!HAS_USB) { window.print(); return; }
+    if (!printer && !(await pickUsb(false, true))) return;
+    await printNow();
+  }
+  $("printBtn").addEventListener("click", doPrint);
+
+  /* ---------- 빠른 인쇄: 저장한 목록 버튼을 누르면 그 목록을 바로 인쇄 ---------- */
+  var lastQuick = "";
+  var PRINTER_SVG = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>';
+  function renderQuick() {
+    var box = $("quickList"), big = $("bigList"), all = lists();
+    box.textContent = ""; big.textContent = "";
+    all.forEach(function (it) {
+      var b = el("button", "qbtn", it.name);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(it.name === lastQuick));
+      b.addEventListener("click", function () { quickPrint(it.name); });
+      box.appendChild(b);
+      /* 인쇄 버튼 화면용 큰 버튼 */
+      var g = el("button", "bigbtn");
+      g.type = "button";
+      g.innerHTML = PRINTER_SVG;
+      g.appendChild(el("span", null, it.name));
+      g.setAttribute("aria-pressed", String(it.name === lastQuick));
+      g.addEventListener("click", function () { quickPrint(it.name); });
+      big.appendChild(g);
+    });
+    $("quick").hidden = !all.length;
+    $("bigEmpty").hidden = !!all.length;
+    fitBar();
+  }
+  async function quickPrint(name) {
+    if (busy) return;
+    var hit = lists().filter(function (x) { return x.name === name; })[0];
+    if (!hit) return;
+    if (!HAS_USB) {
+      /* USB 직접 인쇄가 안 되는 기기(아이폰 등): 화면을 그 목록으로 바꿔서 인쇄창으로 */
+      if (!isSaved()) checkpoint("다른 목록으로 바꾸기 전");
+      s = Object.assign({}, DEFAULT, hit.data);
+      syncInputs(); refreshLists(name); render(); touch();
+      window.print();
+      return;
+    }
+    lastQuick = name; renderQuick();
+    showToast("'" + name + "' 출력 중…");
+    try {
+      if (!printer && !(await pickUsb(false, true))) return;
+      await printNow(hit.data, name);
+    } finally { lastQuick = ""; renderQuick(); hideToast(); }
+  }
+
+  /* '출력 중…' 안내 (화면 가운데) */
+  var toastTimer = null;
+  function showToast(t) { clearTimeout(toastTimer); var e = $("toast"); e.textContent = t; e.hidden = false; }
+  function hideToast() { toastTimer = setTimeout(function () { $("toast").hidden = true; }, 400); }
+
+  /* ---------- 화면 모드: 편집 화면 / 인쇄 버튼 화면 (기기마다 기억) ---------- */
+  var MODE = "receipt-checklist-mode";
+  function setMode(m) {
+    var simple = m === "simple";
+    document.body.classList.toggle("simple", simple);
+    $("simple").hidden = !simple;
+    save(MODE, simple ? "simple" : "edit");
+    window.scrollTo(0, 0);
+    fitBar();
+  }
+  $("toSimple").addEventListener("click", function () { setMode("simple"); });
+  $("toEdit").addEventListener("click", function () { setMode("edit"); });
+
+  /* 인쇄 바 높이만큼 본문 아래 여백을 맞춤 (버튼 줄이 생기거나 안내 글이 길어져도 가리지 않게) */
+  function fitBar() {
+    var bar = $("printbar");
+    if (bar) document.body.style.setProperty("--barh", (bar.offsetHeight + 16) + "px");
+  }
+  if ("ResizeObserver" in window) new ResizeObserver(fitBar).observe($("printbar"));
+  window.addEventListener("resize", fitBar);
+  $("usbBtn").addEventListener("click", function () { pickUsb(false); });
+
+  if (!HAS_USB) {
+    $("usbBtn").disabled = true;
+    say("이 브라우저는 USB 직접 인쇄를 못 해요. PC는 Chrome·Edge, 안드로이드는 Chrome에서 열어 주세요. 지금은 '인쇄하기'를 누르면 브라우저 인쇄창이 열려요.");
+  }
+
+  if (HAS_USB) {
+    navigator.usb.addEventListener("connect", function (e) {
+      if (!printer || sameAsLast(e.device)) { remember(e.device); say(""); }
+    });
+    navigator.usb.addEventListener("disconnect", function (e) {
+      if (printer && printer.device === e.device) {
+        printer = null; refreshStatus(); say("프린터가 분리됐어요. 다시 꽂으면 자동으로 인식돼요.");
+      }
+    });
+  }
+
+  /* ---------- 저장한 목록 ---------- */
+  function lists() { return load(LIST, []); }
+  function refreshLists(selectName) {
+    var sel = $("savedList"), all = lists();
+    sel.textContent = "";
+    if (!all.length) {
+      var o = el("option", null, "저장된 목록 없음"); o.value = ""; sel.appendChild(o);
+      renderQuick();
+      return;
+    }
+    all.forEach(function (it) {
+      var o = el("option", null, it.name); o.value = it.name; sel.appendChild(o);
+    });
+    if (selectName) sel.value = selectName;
+    renderQuick();
+  }
+  function msg(t) { $("saveMsg").textContent = t; }
+
+  $("saveBtn").addEventListener("click", function () {
+    var name = (s.title || "이름 없음").trim();
+    var old = lists().filter(function (x) { return x.name === name; })[0];
+    if (old && full(old.data) !== full(s)) checkpoint("'" + name + "' 덮어쓰기 전");
+    /* 버튼 순서가 바뀌지 않게: 같은 이름은 제자리에서 바꾸고, 새 목록은 맨 끝에 추가 */
+    var all = lists(), item = { name: name, data: Object.assign({}, s) }, at = -1;
+    all.forEach(function (x, i) { if (x.name === name) at = i; });
+    if (at >= 0) all[at] = item; else all.push(item);
+    save(LIST, all);
+    refreshLists(name);
+    msg("'" + name + "' 저장했어요.");
+    touch();
+  });
+  $("loadBtn").addEventListener("click", function () {
+    var name = $("savedList").value;
+    var hit = lists().filter(function (x) { return x.name === name; })[0];
+    if (!hit) { msg("불러올 목록이 없어요."); return; }
+    if (!isSaved()) checkpoint("다른 목록 불러오기 전");
+    s = Object.assign({}, DEFAULT, hit.data);
+    syncInputs(); render();
+    msg("'" + name + "' 불러왔어요.");
+    touch();
+  });
+  $("delBtn").addEventListener("click", function () {
+    var name = $("savedList").value;
+    if (!name) return;
+    checkpoint("'" + name + "' 삭제 전");
+    save(LIST, lists().filter(function (x) { return x.name !== name; }));
+    refreshLists();
+    msg("'" + name + "' 삭제했어요. 실수라면 아래 '이전 버전으로 되돌리기'에서 살릴 수 있어요.");
+    touch();
+  });
+
+  /* ================================================================
+     이전 버전 보관 (기기마다 최근 30개)
+     - 목록 삭제·덮어쓰기·다른 목록으로 바꾸기 직전
+     - 이 기기에서 고치기 시작할 때 (2분에 한 번)
+     - 다른 기기에서 바뀐 내용이 들어오기 직전
+     ================================================================ */
+  var HSTORE = "receipt-checklist-history", HMAX = 30;
+  var prevState = null, lastHistAt = 0;
+  function stateNow() { return { cur: clean(s), lists: cleanLists(lists()) }; }
+  function stateKey(st) { return JSON.stringify(st); }
+  function history() { var h = load(HSTORE, []); return Array.isArray(h) ? h : []; }
+  function isSaved() {
+    var mine = full(s);
+    return lists().some(function (x) { return full(x.data) === mine; });
+  }
+  function pushHistory(key, why) {
+    if (!key) return;
+    var h = history();
+    if (h.length && stateKey(h[0].snap) === key) return;   /* 바로 앞 것과 같으면 또 넣지 않음 */
+    h.unshift({ at: Date.now(), why: why, snap: JSON.parse(key) });
+    save(HSTORE, h.slice(0, HMAX));
+    if ($("histBox").open) renderHist();
+  }
+  function checkpoint(why) { pushHistory(stateKey(stateNow()), why); }
+
+  function fmtTime(ms) {
+    var d = new Date(ms), p = function (n) { return String(n).padStart(2, "0"); };
+    return (d.getMonth() + 1) + "/" + d.getDate() + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  function renderHist() {
+    var ol = $("histList"), h = history();
+    ol.textContent = "";
+    if (!h.length) {
+      ol.appendChild(el("li", "what", "아직 보관된 이전 버전이 없어요. 목록을 고치거나 다른 기기에서 바뀌면 그 전 상태가 여기에 쌓여요."));
+      return;
+    }
+    h.forEach(function (it, i) {
+      var li = el("li"), info = el("div");
+      var cur = (it.snap && it.snap.cur) || {}, names = ((it.snap && it.snap.lists) || []).map(function (x) { return x.name; });
+      info.appendChild(el("div", "when", fmtTime(it.at) + " · " + it.why));
+      info.appendChild(el("div", "what",
+        "지금 목록 '" + (cur.title || "체크리스트") + "' (" + parse(cur.body || "").count + "개 항목) · 저장한 목록 " + names.length + "개" +
+        (names.length ? ": " + names.slice(0, 5).join(", ") + (names.length > 5 ? " 외" : "") : "")));
+      var b = el("button", "btn small", "이걸로 되돌리기");
+      b.type = "button";
+      b.addEventListener("click", function () { restore(i); });
+      li.appendChild(info); li.appendChild(b); ol.appendChild(li);
+    });
+  }
+  function restore(i) {
+    var it = history()[i];
+    if (!it || !it.snap) return;
+    checkpoint("되돌리기 전");                    /* 되돌리기도 다시 되돌릴 수 있게 */
+    applying = true;
+    try {
+      s = Object.assign({}, DEFAULT, clean(it.snap.cur));
+      save(LIST, cleanLists(it.snap.lists).map(function (x) { return { name: x.name, data: Object.assign({}, DEFAULT, x.data) }; }));
+      syncInputs(); refreshLists(); render();
+    } finally { applying = false; }
+    prevState = stateKey(stateNow()); lastHistAt = Date.now();
+    touch();
+    renderHist();
+    msg(fmtTime(it.at) + " 상태로 되돌렸어요. 다른 기기에도 반영돼요.");
+  }
+  $("histBox").addEventListener("toggle", function () { if ($("histBox").open) renderHist(); });
+
+  /* ================================================================
+     자동 동기화 (Firebase Realtime Database)
+     지금 목록 + 저장한 목록을 인터넷 저장소에 올려 두고, 다른 기기에서 바뀌면 바로 받아 와요.
+     저장소에는 { t: 저장 시각(서버 시계), d: 내용(JSON 글자) } 하나만 둬요.
+     ================================================================ */
+  var SYNC_URL = "https://sungsimdang-checklist-default-rtdb.asia-southeast1.firebasedatabase.app/s/jya2178xmmfd6xyhgu34r7cp.json";
+  var SYNC_STORE = "receipt-checklist-sync";
+  var sy = Object.assign({ id: "", seen: 0, dirty: false }, load(SYNC_STORE, {}));
+  if (!sy.id) sy.id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  function saveSy() { save(SYNC_STORE, sy); }
+
+  var KEYS = { title: "string", body: "string", paper: "number", boxStyle: "string", size: "number", feed: "number",
+    numbered: "boolean", showDate: "boolean", writeLine: "boolean", showCount: "boolean", footer: "string", weight: "string" };
+  /* 저장소에서 온 값은 아는 칸·알맞은 형태만 받아들임 */
+  function clean(o) {
+    var out = {};
+    if (!o || typeof o !== "object") return out;
+    Object.keys(KEYS).forEach(function (k) { if (typeof o[k] === KEYS[k]) out[k] = o[k]; });
+    if (out.paper !== 58 && out.paper !== 80) delete out.paper;
+    if (["square", "round", "bracket"].indexOf(out.boxStyle) < 0) delete out.boxStyle;
+    if (["normal", "bold", "heavy"].indexOf(out.weight) < 0) delete out.weight;
+    if (out.size != null) out.size = Math.min(24, Math.max(8, out.size));
+    if (out.feed != null) out.feed = Math.min(30, Math.max(0, out.feed));
+    if (out.title != null) out.title = out.title.slice(0, 40);
+    if (out.footer != null) out.footer = out.footer.slice(0, 40);
+    if (out.body != null) out.body = out.body.slice(0, 5000);
+    return out;
+  }
+  function cleanLists(arr) {
+    var out = [], seen = {};
+    (Array.isArray(arr) ? arr : []).slice(0, 50).forEach(function (it) {
+      if (!it || typeof it.name !== "string") return;
+      var name = it.name.trim().slice(0, 40);
+      if (!name || seen[name]) return;
+      seen[name] = 1; out.push({ name: name, data: clean(it.data) });
+    });
+    return out;
+  }
+  function full(o) { return JSON.stringify(clean(Object.assign({}, DEFAULT, o))); }
+  function snapshot() { return { by: sy.id, cur: clean(s), lists: cleanLists(lists()) }; }
+
+  function syncSay(state, text) {
+    ["syncStat", "syncStat2"].forEach(function (id) { var e = $(id); if (e) { e.dataset.state = state; e.textContent = text; } });
+  }
+
+  var node = null, es = null, upTimer = null, uploading = false, applying = false, editSeq = 0, retryTimer = null;
+
+  /* 이 기기에서 뭔가 바꿨을 때 → 0.8초 뒤 올리기 */
+  function touch() {
+    if (applying) return;
+    /* 고치기 시작할 때의 상태를 이전 버전으로 보관 (계속 고치는 중이면 2분에 한 번만) */
+    if (prevState && Date.now() - lastHistAt > 120000) { pushHistory(prevState, "이 기기에서 고치기 전"); lastHistAt = Date.now(); }
+    prevState = stateKey(stateNow());
+    editSeq++;
+    sy.dirty = true; saveSy();
+    clearTimeout(upTimer); upTimer = setTimeout(upload, 800);
+    syncSay("busy", "저장 중…");
+  }
+
+  async function upload() {
+    if (uploading) { clearTimeout(upTimer); upTimer = setTimeout(upload, 500); return; }
+    uploading = true;
+    var seq = editSeq;
+    try {
+      var body = JSON.stringify({ t: { ".sv": "timestamp" }, d: JSON.stringify(snapshot()) });
+      var r = await fetch(SYNC_URL, { method: "PUT", headers: { "Content-Type": "application/json" }, body: body });
+      if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "RULES" : "HTTP" + r.status);
+      var w = await r.json().catch(function () { return null; });
+      if (seq === editSeq) sy.dirty = false;
+      if (w && typeof w.t === "number" && w.t > sy.seen) sy.seen = w.t;
+      saveSy();
+      if (!sy.dirty) syncSay("on", "자동 동기화됨 · 다른 기기에도 저장됐어요");
+    } catch (e) {
+      syncSay("err", e && e.message === "RULES"
+        ? "동기화 안 됨: Firebase 규칙을 확인해 주세요 (이 기기에는 저장돼 있어요)"
+        : "인터넷이 끊겨서 이 기기에만 저장했어요. 연결되면 자동으로 올릴게요.");
+    } finally { uploading = false; }
+  }
+
+  /* 저장소 내용이 들어왔을 때 */
+  function onRemote() {
+    var r = null;
+    if (node && typeof node.t === "number" && typeof node.d === "string") {
+      try { var d = JSON.parse(node.d); r = { t: node.t, by: typeof d.by === "string" ? d.by : "", cur: clean(d.cur), lists: cleanLists(d.lists) }; } catch (_) {}
+    }
+    if (!r) {                                   /* 저장소가 비어 있음 → 이 기기 목록을 처음으로 올림 */
+      sy.dirty = true; saveSy(); upload(); return;
+    }
+    if (r.by === sy.id) {                       /* 내가 올린 게 되돌아온 것 */
+      if (r.t > sy.seen) { sy.seen = r.t; saveSy(); }
+      if (!sy.dirty) syncSay("on", "자동 동기화됨");
+      return;
+    }
+    if (r.t <= sy.seen) { if (sy.dirty) upload(); else syncSay("on", "자동 동기화됨"); return; }
+    if (sy.dirty) { upload(); return; }         /* 이 기기에 아직 못 올린 수정이 있으면 그걸 우선 올림 */
+
+    var first = !sy.seen, incoming = r.lists, needUpload = false;
+    if (first) {
+      /* 이 기기에서 처음 연결: 이 기기에만 있던 목록이 사라지지 않게 '저장한 목록'에 합쳐 둠 */
+      var have = {};
+      incoming.forEach(function (x) { have[x.name] = full(x.data); });
+      lists().forEach(function (x) {
+        var name = String(x.name || "").trim().slice(0, 40);
+        if (name && !(name in have) && incoming.length < 50) { incoming.push({ name: name, data: clean(x.data) }); have[name] = full(x.data); needUpload = true; }
+      });
+      var mine = full(s), already = false;
+      Object.keys(have).forEach(function (n) { if (have[n] === mine) already = true; });
+      if (mine !== full(r.cur) && mine !== full(DEFAULT) && !already && incoming.length < 50) {
+        var nm = (s.title || "체크리스트").trim().slice(0, 30) || "체크리스트";
+        if (nm in have) nm = nm + " (이 기기)";
+        incoming.push({ name: nm, data: clean(s) }); needUpload = true;
+      }
+    }
+    checkpoint(first ? "다른 기기와 처음 연결하기 전" : "다른 기기에서 바뀌기 전");
+    applying = true;
+    try {
+      s = Object.assign({}, DEFAULT, r.cur);
+      save(LIST, incoming.map(function (x) { return { name: x.name, data: Object.assign({}, DEFAULT, x.data) }; }));
+      syncInputs(); refreshLists(); render();
+    } finally { applying = false; }
+    prevState = stateKey(stateNow());
+    sy.seen = r.t; saveSy();
+    syncSay("on", first ? "다른 기기에 저장된 목록을 불러왔어요" : "다른 기기에서 바뀐 내용을 반영했어요");
+    if (needUpload) { editSeq++; sy.dirty = true; saveSy(); upload(); }
+  }
+
+  /* 한 번 받아 오기 (실시간 연결이 안 될 때) */
+  async function pull() {
+    try {
+      var r = await fetch(SYNC_URL, { cache: "no-store" });
+      if (r.status === 401 || r.status === 403) { syncSay("err", "동기화 안 됨: Firebase 규칙을 확인해 주세요 (이 기기에는 저장돼 있어요)"); return false; }
+      if (!r.ok) throw new Error("HTTP" + r.status);
+      node = await r.json(); onRemote(); return true;
+    } catch (_) {
+      syncSay("err", sy.dirty ? "인터넷이 끊겨서 이 기기에만 저장했어요. 연결되면 자동으로 올릴게요." : "인터넷 연결을 기다리는 중… (이 기기 목록으로 쓸 수 있어요)");
+      return false;
+    }
+  }
+
+  /* 실시간 연결: 다른 기기에서 바꾸면 바로 들어옴 */
+  var lastHeard = 0;                 /* 저장소에서 마지막으로 소식(내용 또는 '살아 있음' 신호)을 받은 시각 */
+  var CHECK_MS = 30000, STALE_MS = 75000;
+  function startStream() {
+    clearTimeout(retryTimer); retryTimer = null;
+    if (es) { es.close(); es = null; }
+    if (!("EventSource" in window)) { pull(); return; }
+    es = new EventSource(SYNC_URL);
+    lastHeard = Date.now();
+    es.onopen = function () { lastHeard = Date.now(); };
+    es.addEventListener("keep-alive", function () { lastHeard = Date.now(); });
+    function handle(ev, merge) {
+      lastHeard = Date.now();
+      var m; try { m = JSON.parse(ev.data); } catch (_) { return; }
+      if (!m || typeof m.path !== "string") return;
+      var parts = m.path.split("/").filter(Boolean);
+      if (!parts.length) node = merge ? Object.assign({}, node || {}, m.data || {}) : m.data;
+      else if (parts.length === 1) { node = Object.assign({}, node || {}); node[parts[0]] = m.data; }
+      onRemote();
+    }
+    es.addEventListener("put", function (e) { handle(e, false); });
+    es.addEventListener("patch", function (e) { handle(e, true); });
+    es.addEventListener("cancel", function () { es.close(); es = null; pull(); });
+    es.onerror = function () {
+      if (es && es.readyState === 2) {            /* 완전히 끊김 → 원인 확인 후 잠시 뒤 다시 연결 */
+        es = null;
+        pull().then(function () { retryTimer = setTimeout(startStream, 15000); });
+      } else {
+        syncSay("busy", "다시 연결하는 중…");
+      }
+    };
+  }
+
+  window.addEventListener("online", function () { if (sy.dirty) upload(); startStream(); });
+
+  /* ① 앱을 다시 화면에 띄울 때마다: 최신 목록을 바로 한 번 받아 오고, 연결이 오래 조용했으면 새로 연결 */
+  function refreshNow() {
+    pull();
+    if (!es || es.readyState === 2 || Date.now() - lastHeard > 45000) startStream();
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") refreshNow();
+  });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) refreshNow(); });
+
+  /* ② 30초마다: 연결이 조용히 끊겼는지 확인 (저장소는 연결이 살아 있으면 주기적으로 신호를 보냄) */
+  setInterval(function () {
+    if (document.visibilityState !== "visible") return;
+    if (!es) { if (!retryTimer) startStream(); return; }
+    if (Date.now() - lastHeard > STALE_MS) { startStream(); pull(); }
+  }, CHECK_MS);
+
+  syncInputs(); refreshLists(); render(); refreshStatus();
+  setMode(load(MODE, "edit"));
+  prevState = stateKey(stateNow());
+  autoDetect();
+  startStream();
+
+  /* 앱 설치용 서비스 워커 (https에서만) */
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>
