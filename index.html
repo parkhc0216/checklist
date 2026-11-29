@@ -1176,8 +1176,36 @@
     } finally { uploading = false; }
   }
 
+  /* 목록 버튼 순서 한 번 바꾸기 (2026-11-29 요청)
+     다른 기기와 내용이 맞춰진 직후에 딱 한 번만 바꾸고 올려요 → 모든 기기에 같은 순서로 반영.
+     여기 없는 목록은 제자리, 나중에 새로 저장한 목록은 지금처럼 맨 끝에 붙어요. */
+  var ORDER_KEY = "receipt-checklist-order-20261129";
+  var ORDER_FROM = ["자재 채우기", "오픈준비", "투데이 잡것!", "마감준비", "마감청소", "청소확인"];   /* 바꾸기 전 순서 */
+  var ORDER = ["오픈준비", "자재 채우기", "마감준비", "마감청소", "투데이 잡것!", "청소확인"];        /* 바꾼 뒤 순서 */
+  function idxIn(arr, name) { var n = String(name).replace(/\s+/g, ""); for (var i = 0; i < arr.length; i++) if (arr[i].replace(/\s+/g, "") === n) return i; return -1; }
+  function orderOf(name) { return idxIn(ORDER, name); }
+  function reorderOnce() {
+    if (load(ORDER_KEY, 0)) return;
+    save(ORDER_KEY, 1);
+    var all = lists(), slots = [], picked = [];
+    all.forEach(function (x, i) { if (orderOf(x.name) >= 0) { slots.push(i); picked.push(x); } });
+    /* 예전 순서 그대로일 때만 바꿈 — 나중에 순서를 따로 바꿔 놨다면 건드리지 않음 */
+    var was = picked.map(function (x) { return idxIn(ORDER_FROM, x.name); });
+    for (var k = 1; k < was.length; k++) if (was[k] < was[k - 1]) return;
+    picked.sort(function (a, b) { return orderOf(a.name) - orderOf(b.name); });
+    var out = all.slice();
+    slots.forEach(function (i, j) { out[i] = picked[j]; });
+    var names = function (a) { return a.map(function (x) { return x.name; }).join("\n"); };
+    if (names(out) === names(all)) return;
+    checkpoint("목록 버튼 순서 바꾸기 전");
+    save(LIST, out);
+    refreshLists($("savedList").value);
+    touch();
+  }
+
   /* 저장소 내용이 들어왔을 때 */
-  function onRemote() {
+  function onRemote() { applyRemote(); reorderOnce(); }
+  function applyRemote() {
     var r = null;
     if (node && typeof node.t === "number" && typeof node.d === "string") {
       try { var d = JSON.parse(node.d); r = { t: node.t, by: typeof d.by === "string" ? d.by : "", cur: clean(d.cur), lists: cleanLists(d.lists) }; } catch (_) {}
