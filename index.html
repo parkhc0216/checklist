@@ -137,22 +137,40 @@
     box-shadow: 0 -6px 18px rgba(0,0,0,.08);
     padding: 10px max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
-  .printbar-in { max-width: 980px; margin: 0 auto; display: flex; align-items: center; gap: 14px; }
+  /* 위 줄: 프린터 상태 */
+  .printbar-in { max-width: 980px; margin: 0 auto 8px; display: flex; align-items: center; gap: 14px; }
   .pinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .printbar button.primary { flex: none; min-width: 220px; min-height: 58px; font-size: 19px; }
-  @media (max-width: 520px) { .printbar button.primary { min-width: 128px; font-size: 17px; } }
 
-  /* 빠른 인쇄: 저장한 목록 버튼 줄 */
-  .quick { max-width: 980px; margin: 0 auto 10px; display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .quick-label { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); }
-  .quick-list { display: flex; gap: 8px; overflow-x: auto; min-width: 0; padding: 2px 2px 4px; scrollbar-width: thin; }
+  /* 아래 줄: [인쇄하기] + 저장한 목록 버튼 */
+  .quick { max-width: 980px; margin: 0 auto; display: flex; align-items: center; gap: 10px; min-width: 0; }
+  /* '인쇄하기' 표시: 흰 바탕 + 파란 글씨. 버튼 아님 — 손가락이 닿아도 전혀 반응 안 함 */
+  .plabel {
+    flex: none; display: flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 52px; padding: 0 16px; border-radius: 8px;
+    border: 2px solid var(--accent); background: var(--field); color: var(--accent);
+    font-size: 18px; font-weight: 700; white-space: nowrap;
+    pointer-events: none; cursor: default; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  .plabel .pico { width: 26px; height: 26px; flex: none; }
+  .plabel .parr { width: 18px; height: 18px; flex: none; }
+  body.printing .plabel { opacity: .7; }
+  @media (max-width: 520px) {
+    .plabel { gap: 6px; padding: 0 12px; font-size: 16px; }
+    .plabel .pico { width: 22px; height: 22px; }
+    .plabel .parr { width: 14px; height: 14px; }
+  }
+  .quick-list { flex: 1; display: flex; gap: 8px; overflow-x: auto; min-width: 0; padding: 2px 2px 4px; scrollbar-width: thin; }
   .qbtn {
-    flex: none; font: inherit; font-size: 16px; font-weight: 700; min-height: 48px; padding: 0 18px;
-    border-radius: 8px; border: 2px solid var(--accent); background: var(--field); color: var(--accent);
+    flex: none; font: inherit; font-size: 16px; font-weight: 700; min-height: 52px; padding: 0 18px;
+    border-radius: 8px; border: 2px solid var(--accent); background: var(--accent); color: var(--accent-ink);
     cursor: pointer; white-space: nowrap;
   }
-  .qbtn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  /* 누르는 순간 · 지금 인쇄 중인 버튼은 조금 더 진한 파랑 */
+  .qbtn:active, .qbtn[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--accent) 72%, #000); border-color: color-mix(in srgb, var(--accent) 72%, #000);
+  }
   body.printing .qbtn { opacity: .55; pointer-events: none; }
+  body.printing .qbtn[aria-pressed="true"] { opacity: 1; }
 
   /* 이전 버전 목록 */
   .hist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -225,27 +243,6 @@
   }
   @media screen and (max-width: 760px) { #receipt { zoom: 1.35; } }
 
-  /* ---------- 인쇄 버튼 화면 ---------- */
-  @media screen { body.simple main.app { display: none; } }
-  body.simple .quick, body.simple #printBtn { display: none !important; }
-  .bscreen { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-  .simple-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .simple-head h1 { font-size: 22px; }
-  .simple-head .sync { margin-top: 4px; }
-  .bigList { display: flex; flex-direction: column; gap: 12px; }
-  .bigbtn {
-    display: flex; align-items: center; gap: 16px; width: 100%; min-height: 84px; padding: 0 24px;
-    font: inherit; font-size: 26px; font-weight: 800; text-align: left; letter-spacing: -0.01em;
-    color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 12px; cursor: pointer;
-    box-shadow: 0 2px 0 rgba(0,0,0,.15);
-  }
-  .bigbtn span { min-width: 0; overflow-wrap: anywhere; }
-  .bigbtn:active { transform: translateY(1px); filter: brightness(.92); }
-  .bigbtn[aria-pressed="true"] { filter: brightness(.8); }
-  body.printing .bigbtn { opacity: .6; pointer-events: none; }
-  @media (max-width: 520px) { .bigbtn { min-height: 72px; font-size: 21px; padding: 0 18px; } }
-  .bscreen .empty { margin: 8px 0 0; font-size: 15px; color: var(--muted); }
-  .head-actions { margin-top: 10px; }
 
   /* '출력 중…' 안내 */
   .toast {
@@ -258,7 +255,7 @@
   @media print {
     html, body { background: #fff !important; }
     body { padding: 0; }
-    .panel, .stage-label, .printbar, .bscreen, .toast { display: none !important; }
+    .panel, .stage-label, .printbar, .toast { display: none !important; }
     .app { display: block !important; max-width: none; }
     .stage { display: block; padding: 0; overflow: visible; }
     #receipt { zoom: 1; box-shadow: none; margin: 0; }
@@ -273,9 +270,6 @@
       <h1>영수증 체크리스트</h1>
       <p class="sub">항목을 적으면 USB로 연결한 영수증 프린터에서 바로 뽑아 줘요.</p>
       <p class="sync" id="syncStat" data-state="busy" role="status" aria-live="polite">자동 동기화 연결 중…</p>
-      <div class="btns head-actions">
-        <button type="button" class="btn small" id="toSimple">▶ 인쇄 버튼 화면으로</button>
-      </div>
     </div>
 
     <label class="f" for="title">제목
@@ -395,27 +389,11 @@
   </section>
 </main>
 
-<!-- ===== 인쇄 버튼 화면: 저장한 목록을 큰 버튼으로, 누르면 바로 인쇄 ===== -->
-<section class="bscreen" id="simple" hidden aria-label="인쇄 버튼 화면">
-  <div class="simple-head">
-    <div>
-      <h1>영수증 체크리스트</h1>
-      <p class="sync" id="syncStat2" data-state="busy" role="status">자동 동기화 연결 중…</p>
-    </div>
-    <button type="button" class="btn" id="toEdit">✎ 목록 수정</button>
-  </div>
-  <div class="bigList" id="bigList" role="group" aria-label="눌러서 인쇄"></div>
-  <p class="empty" id="bigEmpty" hidden>저장한 목록이 없어요. '목록 수정'에서 목록을 적고 '현재 목록 저장'을 눌러 주세요.</p>
-</section>
-
 <div class="toast" id="toast" role="status" aria-live="assertive" hidden></div>
 
 <!-- ===== 항상 보이는 인쇄 바 (스크롤 없이 바로 인쇄) ===== -->
 <div class="printbar" id="printbar" role="region" aria-label="인쇄">
-  <div class="quick" id="quick" hidden>
-    <span class="quick-label">빠른 인쇄</span>
-    <div class="quick-list" id="quickList" role="group" aria-label="저장한 목록 바로 인쇄"></div>
-  </div>
+  <!-- 위 줄: 프린터 상태 -->
   <div class="printbar-in">
     <div class="pinfo">
       <div class="pstat" id="pStat" data-state="off" role="status" aria-live="polite">
@@ -423,7 +401,16 @@
       </div>
       <p class="msg" id="pMsg" role="status" aria-live="polite"></p>
     </div>
-    <button type="button" class="btn primary" id="printBtn">인쇄하기</button>
+  </div>
+  <!-- 아래 줄: [인쇄하기] + 저장한 목록 버튼들 -->
+  <div class="quick" id="quick">
+    <!-- 안내 표시만 (눌러도 아무 일 없음) — 옆의 목록 버튼을 누르면 인쇄돼요 -->
+    <div class="plabel" id="printBtn" aria-hidden="true">
+      <svg class="pico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+      <span id="printTxt">인쇄하기</span>
+      <svg class="parr" viewBox="0 0 24 24"><path d="M6 3.5 20 12 6 20.5z" fill="currentColor"/></svg>
+    </div>
+    <div class="quick-list" id="quickList" role="group" aria-label="저장한 목록 바로 인쇄"></div>
   </div>
 </div>
 
@@ -779,7 +766,7 @@
     if (m === "NO_OUT_ENDPOINT") return "이 장치에는 인쇄용 통로가 없어요. 영수증 프린터가 맞는지 확인해 주세요.";
     if (/access denied|unable to claim|claim interface|unable to open|failed to open/i.test(m) || (e && e.name === "SecurityError")) {
       if (IS_WIN) { $("help").open = true; return "윈도우가 이 프린터를 자체 드라이버로 먼저 잡고 있어서 브라우저가 쓸 수 없어요. 아래 '연결이 안 될 때 → 윈도우' 방법을 한 번만 해 주세요."; }
-      return "다른 앱(결제·포스 프로그램 등)이 지금 프린터를 쓰고 있어요. 잠시 후 다시 '인쇄하기'를 눌러 주세요.";
+      return "다른 앱(결제·포스 프로그램 등)이 지금 프린터를 쓰고 있어요. 잠시 후 목록 버튼을 다시 눌러 주세요.";
     }
     return "연결 실패: " + m;
   }
@@ -856,7 +843,7 @@
     } finally { refreshStatus(); }
   }
 
-  /* forPrint: 인쇄하기에서 부른 경우엔 따로 확인하지 않고 바로 인쇄로 넘어감 (프린터를 한 번만 엶) */
+  /* forPrint: 목록 버튼으로 인쇄할 때 부른 경우엔 따로 확인하지 않고 바로 인쇄로 넘어감 (프린터를 한 번만 엶) */
   async function pickUsb(all, forPrint) {
     if (!HAS_USB) { say("이 브라우저는 USB 직접 연결을 지원하지 않아요. Chrome이나 Edge로 열어 주세요.", true); return false; }
     var device;
@@ -909,8 +896,8 @@
     if (busy || !printer) return;
     busy = true;
     document.body.classList.add("printing");
-    var btn = $("printBtn");
-    btn.disabled = true; btn.textContent = "인쇄 중…";
+    var txt = $("printTxt");
+    txt.textContent = "인쇄 중…";
     try {
       var bytes = bytesFor(data);
       await useDevice(printer.device, function (d, ep) { return sendTo(d, ep, bytes); }, true);
@@ -922,43 +909,25 @@
         ? "인쇄 도중 끊겼어요. 케이블과 프린터 전원을 확인하고 다시 눌러 주세요."
         : errText(e), true);
     } finally {
-      busy = false; btn.disabled = false; btn.textContent = "인쇄하기";
+      busy = false; txt.textContent = "인쇄하기";
       document.body.classList.remove("printing");
     }
   }
 
-  /* ---------- 버튼 ---------- */
-  async function doPrint() {
-    render();
-    if (!HAS_USB) { window.print(); return; }
-    if (!printer && !(await pickUsb(false, true))) return;
-    await printNow();
-  }
-  $("printBtn").addEventListener("click", doPrint);
+  /* '인쇄하기'는 안내 표시일 뿐 — 인쇄는 옆의 목록 버튼으로 해요 */
 
   /* ---------- 빠른 인쇄: 저장한 목록 버튼을 누르면 그 목록을 바로 인쇄 ---------- */
   var lastQuick = "";
-  var PRINTER_SVG = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>';
   function renderQuick() {
-    var box = $("quickList"), big = $("bigList"), all = lists();
-    box.textContent = ""; big.textContent = "";
+    var box = $("quickList"), all = lists();
+    box.textContent = "";
     all.forEach(function (it) {
       var b = el("button", "qbtn", it.name);
       b.type = "button";
       b.setAttribute("aria-pressed", String(it.name === lastQuick));
       b.addEventListener("click", function () { quickPrint(it.name); });
       box.appendChild(b);
-      /* 인쇄 버튼 화면용 큰 버튼 */
-      var g = el("button", "bigbtn");
-      g.type = "button";
-      g.innerHTML = PRINTER_SVG;
-      g.appendChild(el("span", null, it.name));
-      g.setAttribute("aria-pressed", String(it.name === lastQuick));
-      g.addEventListener("click", function () { quickPrint(it.name); });
-      big.appendChild(g);
     });
-    $("quick").hidden = !all.length;
-    $("bigEmpty").hidden = !!all.length;
     fitBar();
   }
   async function quickPrint(name) {
@@ -986,19 +955,6 @@
   function showToast(t) { clearTimeout(toastTimer); var e = $("toast"); e.textContent = t; e.hidden = false; }
   function hideToast() { toastTimer = setTimeout(function () { $("toast").hidden = true; }, 400); }
 
-  /* ---------- 화면 모드: 편집 화면 / 인쇄 버튼 화면 (기기마다 기억) ---------- */
-  var MODE = "receipt-checklist-mode";
-  function setMode(m) {
-    var simple = m === "simple";
-    document.body.classList.toggle("simple", simple);
-    $("simple").hidden = !simple;
-    save(MODE, simple ? "simple" : "edit");
-    window.scrollTo(0, 0);
-    fitBar();
-  }
-  $("toSimple").addEventListener("click", function () { setMode("simple"); });
-  $("toEdit").addEventListener("click", function () { setMode("edit"); });
-
   /* 인쇄 바 높이만큼 본문 아래 여백을 맞춤 (버튼 줄이 생기거나 안내 글이 길어져도 가리지 않게) */
   function fitBar() {
     var bar = $("printbar");
@@ -1010,7 +966,7 @@
 
   if (!HAS_USB) {
     $("usbBtn").disabled = true;
-    say("이 브라우저는 USB 직접 인쇄를 못 해요. PC는 Chrome·Edge, 안드로이드는 Chrome에서 열어 주세요. 지금은 '인쇄하기'를 누르면 브라우저 인쇄창이 열려요.");
+    say("이 브라우저는 USB 직접 인쇄를 못 해요. PC는 Chrome·Edge, 안드로이드는 Chrome에서 열어 주세요. 지금은 아래 목록 버튼을 누르면 브라우저 인쇄창이 열려요.");
   }
 
   if (HAS_USB) {
@@ -1183,7 +1139,7 @@
   function snapshot() { return { by: sy.id, cur: clean(s), lists: cleanLists(lists()) }; }
 
   function syncSay(state, text) {
-    ["syncStat", "syncStat2"].forEach(function (id) { var e = $(id); if (e) { e.dataset.state = state; e.textContent = text; } });
+    var e = $("syncStat"); e.dataset.state = state; e.textContent = text;
   }
 
   var node = null, es = null, upTimer = null, uploading = false, applying = false, editSeq = 0, retryTimer = null;
@@ -1333,7 +1289,7 @@
   }, CHECK_MS);
 
   syncInputs(); refreshLists(); render(); refreshStatus();
-  setMode(load(MODE, "edit"));
+  try { localStorage.removeItem("receipt-checklist-mode"); } catch (_) {}   /* 예전 버튼 화면 설정 정리 */
   prevState = stateKey(stateNow());
   autoDetect();
   startStream();
